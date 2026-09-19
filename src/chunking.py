@@ -1,4 +1,6 @@
 from src.models import MAX_SOURCE_LENGTH,Chunk, MinimalSource, SourceDocument
+import re
+import ast
 
 def make_chunk(
     document: SourceDocument,
@@ -25,3 +27,74 @@ def make_chunk(
         source=source,
         text=document.text[start:end],
     )
+
+def _paragraph_span(text: str) -> list[tuple[int, int]]:
+    spans: list[tuple[int, int]] = []
+    start = 0
+    offset = 0
+    previous_blank = False
+
+    for line in text.splitlines(keepends=True):
+        blank = line.strip(" \t\r\n") == ""
+        if previous_blank and not blank:
+            spans.append((start, offset))
+            start = offset
+
+        offset += len(line)
+        previous_blank = blank
+
+    if start < len(text):
+        spans.append((start, len(text)))
+
+    return spans
+
+def chunk_text(
+    document: SourceDocument,
+    max_chunk_size: int = MAX_SOURCE_LENGTH,
+) -> list[Chunk]:
+    if not 1 <= max_chunk_size <= MAX_SOURCE_LENGTH:
+        raise ValueError(f"max_chunk_size must be between 1 and {MAX_SOURCE_LENGTH}")
+    
+    chunks: list[Chunk] = []
+    chunk_start = 0
+    chunk_end = 0
+    for paragragh_start, paragraph_end in _paragraph_span(document.text):
+        if (
+            paragraph_end - chunk_start > max_chunk_size 
+            and chunk_end > chunk_start
+            ):
+            chunks.append(
+                make_chunk(document, chunk_start, chunk_end, max_chunk_size)
+                )
+            chunk_start = paragragh_start
+
+        while paragraph_end - chunk_start > max_chunk_size:
+            split_end = chunk_start + max_chunk_size
+            chunks.append(
+                make_chunk(document, chunk_start, split_end, max_chunk_size)
+                )
+            chunk_start = split_end
+
+        chunk_end = paragraph_end
+
+    if chunk_start < chunk_end:
+        chunks.append(
+            make_chunk(document, chunk_start, chunk_end, max_chunk_size)
+                      )
+
+    return chunks
+
+def _line_offsets(text: str) -> list[int]:
+    offsets: list[int] = [0]
+
+    for match in re.finditer(r"\r\n|\n|\n", text):
+        offsets.append(match.end())
+
+    if offsets[-1] != len(text):
+        offsets.append(len(text))
+
+    return offsets
+
+def _python_spans(text: str) -> list[tuple[int, int]]:
+    tree = ast.parse(text)
+    offsets = _line_offsets(text)

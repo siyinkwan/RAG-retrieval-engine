@@ -11,7 +11,7 @@ class MinimalSource(BaseModel):
     @model_validator(mode="after")
     def validate_span(self) -> "MinimalSource":
 
-        if self.last_character_index <= self.first_character_index
+        if self.last_character_index <= self.first_character_index:
             raise ValueError(
                 "last_character_index must be greater than "
                 "first_character_index"

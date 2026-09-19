@@ -58,7 +58,7 @@ def chunk_text(
     chunks: list[Chunk] = []
     chunk_start = 0
     chunk_end = 0
-    for paragragh_start, paragraph_end in _paragraph_span(document.text):
+    for paragraph_start, paragraph_end in _paragraph_span(document.text):
         if (
             paragraph_end - chunk_start > max_chunk_size 
             and chunk_end > chunk_start
@@ -66,7 +66,7 @@ def chunk_text(
             chunks.append(
                 make_chunk(document, chunk_start, chunk_end, max_chunk_size)
                 )
-            chunk_start = paragragh_start
+            chunk_start = paragraph_start
 
         while paragraph_end - chunk_start > max_chunk_size:
             split_end = chunk_start + max_chunk_size

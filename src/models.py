@@ -26,3 +26,9 @@ class SourceDocument(BaseModel):
 class Chunk(BaseModel):
     source: MinimalSource
     text: str
+
+class LexicalIndex(BaseModel):
+    chunks: list[Chunk]
+    document_lengths: list[int]
+    postings: dict[str, dict[int, int]]
+    average_document_length: float

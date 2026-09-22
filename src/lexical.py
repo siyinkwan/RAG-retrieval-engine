@@ -1,0 +1,118 @@
+import re
+from collections import Counter
+from src.models import Chunk, LexicalIndex
+import math
+
+_WORD_PATTERN = re.compile(r"[A-Za-z0-9_]+")
+_ACRONYM_BOUNDARY = re.compile(r"([A-Z]+)([A-Z][a-z])")
+_CAMEL_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")
+
+def tokenize(text: str) -> list[str]:
+
+    tokens: list[str] = []
+
+    for match in _WORD_PATTERN.finditer(text):
+        original = match.group()
+
+        if not original.strip("_"):
+            continue
+
+        separated = _ACRONYM_BOUNDARY.sub(r"\1_\2", original)
+        separated = _CAMEL_BOUNDARY.sub(r"\1_\2", separated)
+
+        variants = [original, *separated.split("_")]
+        seen: set[str] = set()
+
+        for variant in variants:
+            token = variant.lower()
+
+            if token and token not in seen:
+                tokens.append(token)
+                seen.add(token)
+
+    return tokens
+
+def build_index(chunks: list[Chunk]) -> LexicalIndex:
+    document_lengths: list[int] = []
+    postings: dict[str, dict[int, int]] = {}
+
+    for document_id, chunk in enumerate(chunks):
+        tokens = tokenize(chunk.text)
+        document_lengths.append(len(tokens))
+
+        term_counts = Counter(tokens)
+
+        for term, frequency in term_counts.items():
+            if term not in postings:
+                postings[term] = {}
+
+            postings[term][document_id] = frequency
+
+    average_document_length = (
+        sum(document_lengths) / len(chunks)
+        if chunks
+        else 0.0
+    )
+
+    return LexicalIndex(
+        chunks=chunks,
+        document_lengths=document_lengths,
+        postings=postings,
+        average_document_length=average_document_length,
+    )
+
+def bm25_scores(
+        query: str,
+        index: LexicalIndex,
+        k1: float = 1.5,
+        b: float = 0.75,
+) -> dict[int, float]:
+    """Calculate a BM25 score for every chunk matching the query.
+    Args:
+        query: Natural-language or code search query.
+        index: Lexical index containing chunks and term statistics.
+        k1: Controls term-frequency saturation. Must be positive.
+        b: Controls document-length normalization, from 0 to 1.
+    """
+    if not math.isfinite(k1) or k1 <= 0:
+        raise ValueError("k1 must be a finite number greater than 0")
+
+    if not math.isfinite(b) or not 0 <= b <= 1:
+        raise ValueError("b must be a finite number between 0 and 1")
+
+    document_count = len(index.chunks)
+    average_length = index.average_document_length
+
+    if document_count == 0 or average_length == 0:
+        return {}
+
+    query_terms = dict.fromkeys(tokenize(query))
+    scores: dict[int, float] = {}
+
+    for term in query_terms:
+        term_postings = index.postings.get(term)
+
+        if term_postings is None:
+            continue
+
+        document_frequency = len(term_postings)
+        inverse_document_frequency = math.log(
+            1
+            + (
+                document_count - document_frequency + 0.5
+            ) / (document_frequency + 0.5)
+        )
+
+        for document_id, term_frequency in term_postings.items():
+            document_length = index.document_lengths[document_id]
+            length_normalization = k1 * (
+                1 - b + b * document_length / average_length
+            )
+            term_score = inverse_document_frequency * (
+                term_frequency * (k1 + 1)
+                / (term_frequency + length_normalization)
+            )
+            scores[document_id] = scores.get(document_id, 0.0) + term_score
+
+    return scores
+    

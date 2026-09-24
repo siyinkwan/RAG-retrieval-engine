@@ -1,11 +1,12 @@
 import re
 from collections import Counter
-from src.models import Chunk, LexicalIndex
+from src.models import MAX_SOURCE_LENGTH, Chunk, LexicalIndex, MinimalSource
 import math
 
 _WORD_PATTERN = re.compile(r"[A-Za-z0-9_]+")
 _ACRONYM_BOUNDARY = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _CAMEL_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")
+
 
 def tokenize(text: str) -> list[str]:
 
@@ -31,6 +32,7 @@ def tokenize(text: str) -> list[str]:
                 seen.add(token)
 
     return tokens
+
 
 def build_index(chunks: list[Chunk]) -> LexicalIndex:
     document_lengths: list[int] = []
@@ -61,18 +63,23 @@ def build_index(chunks: list[Chunk]) -> LexicalIndex:
         average_document_length=average_document_length,
     )
 
+
 def bm25_scores(
         query: str,
         index: LexicalIndex,
         k1: float = 1.5,
         b: float = 0.75,
 ) -> dict[int, float]:
-    """Calculate a BM25 score for every chunk matching the query.
-    Args:
-        query: Natural-language or code search query.
-        index: Lexical index containing chunks and term statistics.
-        k1: Controls term-frequency saturation. Must be positive.
-        b: Controls document-length normalization, from 0 to 1.
+    """
+    Okapi BM25 (Best Matching 25) Algorithm Calculation
+    k1: Controls term-frequency saturation. Must be positive.
+    Smaller k1: scores saturate sooner; additional repetitions matter less.
+    Larger k1: repeated occurrences have more influence.
+
+    b: Controls how much chunk length matters, from 0 to 1.
+    b = 0: ignore length differences.
+    b = 1: apply the full dl/avgdl adjustment.
+    b ∈ (0, 1): apply partial length normalization.
     """
     if not math.isfinite(k1) or k1 <= 0:
         raise ValueError("k1 must be a finite number greater than 0")
@@ -103,6 +110,8 @@ def bm25_scores(
             ) / (document_frequency + 0.5)
         )
 
+        # +1 makes sure IDF is non-negative
+
         for document_id, term_frequency in term_postings.items():
             document_length = index.document_lengths[document_id]
             length_normalization = k1 * (
@@ -115,4 +124,40 @@ def bm25_scores(
             scores[document_id] = scores.get(document_id, 0.0) + term_score
 
     return scores
-    
+
+
+def retrieve(
+    query: str,
+    index: LexicalIndex,
+    k: int = 5,
+) -> list[MinimalSource]:
+
+    if k < 0:
+        raise ValueError("k must be greater than or equal to 0")
+
+    if k == 0:
+        return []
+
+    scores = bm25_scores(query, index)
+    ranked_ids = sorted(
+        scores, 
+        key=lambda document_id: (-scores[document_id], document_id)
+    )
+
+    sources: list[MinimalSource] = []
+
+    for document_id in ranked_ids[:k]:
+        source = index.chunks[document_id].source
+        span_length = (
+            source.last_character_index - source.first_character_index
+        )
+
+        if span_length > MAX_SOURCE_LENGTH:
+            raise ValueError(
+                f"Source in chunk {document_id} exceeds "
+                f"{MAX_SOURCE_LENGTH} characters: {source.file_path}"
+            )
+
+        sources.append(source)
+
+    return sources

@@ -51,7 +51,7 @@ def _paragraph_span(text: str) -> list[tuple[int, int]]:
 def _line_offsets(text: str) -> list[int]:
     offsets: list[int] = [0]
 
-    for match in re.finditer(r"\r\n|\n|\n", text):
+    for match in re.finditer(r"\r\n|\r|\n", text):
         offsets.append(match.end())
 
     if offsets[-1] != len(text):

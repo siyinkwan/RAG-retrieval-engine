@@ -1,3 +1,4 @@
+import uuid
 from pydantic import BaseModel, Field, model_validator
 
 MAX_SOURCE_LENGTH = 2000
@@ -18,6 +19,24 @@ class MinimalSource(BaseModel):
             )
 
         return self
+
+class UnansweredQuestion(BaseModel):
+    question_id: str = Field(
+        default_factory=lambda: str(uuid.uuid4())
+    )
+    question: str
+
+class MinimalSearchResults(BaseModel):
+
+    question_id: str
+    question: str
+    retrieved_sources: list[MinimalSource]
+
+
+class StudentSearchResults(BaseModel):
+
+    search_results: list[MinimalSearchResults]
+    k: int
 
 class SourceDocument(BaseModel):
     file_path: str 

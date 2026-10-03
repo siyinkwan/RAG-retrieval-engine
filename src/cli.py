@@ -8,7 +8,9 @@ from src.models import (
     UnansweredQuestion,
 )
 from src.storage import load_index
-
+from src.datasets import load_rag_dataset
+from src.evaluation import dataset_recall_at_k
+from src.searching import search_rag_dataset
 
 def resolve_from_project(project_root: Path, value: str) -> Path:
 
@@ -18,6 +20,20 @@ def resolve_from_project(project_root: Path, value: str) -> Path:
         return path.resolve()
 
     return (project_root / path).resolve()
+
+
+def available_evaluation_ranks(result_k: int) -> list[int]:
+
+    if result_k < 0:
+        raise ValueError("Student search-results k must be nonnegative")
+
+    standard_ranks = [1, 3, 5, 10]
+    ranks = [rank for rank in standard_ranks if rank <= result_k]
+
+    if result_k not in ranks:
+        ranks.append(result_k)
+
+    return ranks
 
 
 class RagCli:
@@ -81,3 +97,72 @@ class RagCli:
             output_file.write(output.model_dump_json(indent=2))
 
         print(f"Saved search results to {resolved_output_path}")
+
+    def search_dataset(
+        self,
+        dataset_path: str,
+        k: int,
+        save_directory: str,
+        index_path: str = "data/processed/vllm_index.json",
+    ) -> None:
+
+        project_root = Path.cwd().resolve()
+        resolved_dataset_path = resolve_from_project(
+            project_root,
+            dataset_path,
+        )
+        resolved_index_path = resolve_from_project(
+            project_root,
+            index_path,
+        )
+        resolved_save_directory = resolve_from_project(
+            project_root,
+            save_directory,
+        )
+
+        dataset = load_rag_dataset(resolved_dataset_path)
+        index = load_index(resolved_index_path)
+        results = search_rag_dataset(dataset, index, k=k)
+
+        resolved_save_directory.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+        output_path = resolved_save_directory / resolved_dataset_path.name
+
+        with output_path.open("w", encoding="utf-8") as output_file:
+            output_file.write(results.model_dump_json(indent=2))
+
+        print(f"Saved student_search_results to {output_path}")
+
+    def evaluate(
+        self,
+        student_search_results_path: str,
+        dataset_path: str,
+    ) -> None:
+
+        project_root = Path.cwd().resolve()
+        results_path = resolve_from_project(
+            project_root,
+            student_search_results_path,
+        )
+        ground_truth_path = resolve_from_project(
+            project_root,
+            dataset_path,
+        )
+
+        with results_path.open("r", encoding="utf-8") as results_file:
+            serialized_results = results_file.read()
+
+        student_results: StudentSearchResults = (
+            StudentSearchResults.model_validate_json(serialized_results)
+        )
+        ground_truth = load_rag_dataset(ground_truth_path)
+
+        for rank in available_evaluation_ranks(student_results.k):
+            score = dataset_recall_at_k(
+                student_results,
+                ground_truth,
+                rank,
+            )
+            print(f"Recall@{rank}: {score:.2%}")

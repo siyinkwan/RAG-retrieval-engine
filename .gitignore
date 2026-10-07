@@ -1,6 +1,9 @@
 *.pdf
 __pycache__/
 *.py[cod]
+.venv/
+.uv-cache/
+.env
 AGENTS.md
 data/
 evaluator/

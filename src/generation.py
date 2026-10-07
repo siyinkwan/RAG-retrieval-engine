@@ -15,6 +15,8 @@ class QwenGenerator:
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu"
         )
+
+        # performance optimization
         self.dtype = (
             torch.float16
             if self.device.type == "cuda"
@@ -24,7 +26,7 @@ class QwenGenerator:
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
         self.model = AutoModelForCausalLM.from_pretrained(
             model_name,
-            torch_dtype=self.dtype,
+            dtype=self.dtype,
         )
         self.model.to(self.device)
         self.model.eval()
@@ -50,6 +52,7 @@ class QwenGenerator:
         inputs = self.tokenizer.apply_chat_template(
             messages,
             add_generation_prompt=True,
+            enable_thinking=False,
             tokenize=True,
             return_dict=True,
             return_tensors="pt",

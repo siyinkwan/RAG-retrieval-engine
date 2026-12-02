@@ -1,4 +1,5 @@
 from pathlib import Path
+from tqdm import tqdm
 from src.indexing import index_corpus
 from src.lexical import retrieve
 from src.models import (
@@ -6,11 +7,16 @@ from src.models import (
     MinimalSearchResults,
     StudentSearchResults,
     UnansweredQuestion,
+    MinimalAnswer,
+    StudentSearchResultsAndAnswer,
 )
 from src.storage import load_index
 from src.datasets import load_rag_dataset
 from src.evaluation import dataset_recall_at_k
 from src.searching import search_rag_dataset
+from src.context import build_context
+from src.generation import QwenGenerator
+from src.prompting import build_grounded_prompt
 
 def resolve_from_project(project_root: Path, value: str) -> Path:
 
@@ -166,3 +172,27 @@ class RagCli:
                 rank,
             )
             print(f"Recall@{rank}: {score:.2%}")
+
+    def answer(
+        self,
+        query: str,
+        k: int = 5,
+        index_path: str = "data/processed/vllm_index.json",
+        max_context_characters: int = 6000,
+        max_new_tokens: int = 128,
+    ) -> None:
+        if not query.strip():
+            raise ValueError("query must not be empty")
+        if k < 0:
+            raise ValueError("k must be greater than or equal to 0")
+
+        project_root = Path.cwd().resolve()
+        resolved_index_path = resolve_from_project(project_root, index_path)
+
+        index = load_index(resolved_index_path)
+        question = UnansweredQuestion(question=query)
+        sources = retrieve(query, index, k=k)
+
+        context = build_context(sources=sources,
+                                project_root=project_root,
+                                max_context_characters=max_context_characters)

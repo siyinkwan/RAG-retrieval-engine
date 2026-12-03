@@ -180,6 +180,9 @@ class RagCli:
         index_path: str = "data/processed/vllm_index.json",
         max_context_characters: int = 6000,
         max_new_tokens: int = 128,
+        output_path: str=(
+            "data/output/search_results_and_answer/single_query.json"
+        )
     ) -> None:
         if not query.strip():
             raise ValueError("query must not be empty")
@@ -188,6 +191,7 @@ class RagCli:
 
         project_root = Path.cwd().resolve()
         resolved_index_path = resolve_from_project(project_root, index_path)
+        resolved_output_path = resolve_from_project(project_root, output_path)
 
         index = load_index(resolved_index_path)
         question = UnansweredQuestion(question=query)
@@ -196,3 +200,120 @@ class RagCli:
         context = build_context(sources=sources,
                                 project_root=project_root,
                                 max_context_characters=max_context_characters)
+
+        if context:
+            prompt = build_grounded_prompt(question=query,context=context)
+            answer_text = QwenGenerator().generate(
+                prompt=prompt,
+                max_new_tokens=max_new_tokens,
+            )
+        else:
+            answer_text = ("I don't have enough information in the retrieved sources.")
+
+        answered_question = MinimalAnswer(
+            question_id=question.question_id,
+            question=question.question,
+            retrieved_sources=sources,
+            answer=answer_text,
+        )
+        output = StudentSearchResultsAndAnswer(
+            search_results=[answered_question],
+            k=k,
+        )
+
+        resolved_output_path.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        with resolved_output_path.open("w", encoding="utf-8") as output_file:
+            output_file.write(output.model_dump_json(indent=2))
+
+        print(f"Saved answer to {resolved_output_path}")
+
+
+    def answer_dataset(
+        self,
+        student_search_results_path: str,
+        save_directory: str,
+        max_context_characters: int = 6000,
+        max_new_tokens: int = 128,
+    ) -> None:
+        if max_context_characters < 1:
+            raise ValueError(
+                "max_context_characters must be greater than or equal to 1"
+            )
+        if max_new_tokens < 1:
+            raise ValueError(
+                "max_new_tokens must be greater than or equal to 1"
+            )
+
+        project_root = Path.cwd().resolve()
+        results_path = resolve_from_project(
+            project_root,
+            student_search_results_path,
+        )
+        output_directory = resolve_from_project(
+            project_root,
+            save_directory,
+        )
+
+        with results_path.open("r", encoding="utf-8") as results_file:
+            student_results = StudentSearchResults.model_validate_json(
+                results_file.read()
+            )
+
+        if student_results.k < 0:
+            raise ValueError("k must be greater than or equal to 0")
+
+        answered_questions: list[MinimalAnswer] = []
+        generator: QwenGenerator | None = None
+
+        for result in tqdm(
+            student_results.search_results,
+            desc="Answering",
+            unit="question",
+        ):
+            context = build_context(
+                sources=result.retrieved_sources,
+                project_root=project_root,
+                max_context_characters=max_context_characters,
+            )
+
+            if context:
+                if generator is None:
+                    generator =    QwenGenerator()
+
+                prompt = build_grounded_prompt(
+                    question=result.question,
+                    context=context
+                )
+                answer_text = generator.generate(
+                    prompt=prompt,
+                    max_new_tokens=max_new_tokens,
+                )
+            else:
+                answer_text = (
+                    "I don't have enough information in the retrieved sources."
+                )
+
+            answered_questions.append(
+                MinimalAnswer(
+                    question_id=result.question_id,
+                    question=result.question,
+                    retrieved_sources=result.retrieved_sources,
+                    answer=answer_text,
+                )
+            )
+        output = StudentSearchResultsAndAnswer(
+            search_results=answered_questions,
+            k=student_results.k,
+        )
+
+        output_directory.mkdir(parents=True, exist_ok=True)
+        output_path = output_directory / results_path.name
+
+        with output_path.open("w", encoding="utf-8") as output_file:
+            output_file.write(output.model_dump_json(indent=2))
+
+        print(f"Saved answers to {output_path}")

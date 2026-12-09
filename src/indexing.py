@@ -9,6 +9,7 @@ from src.lexical import build_index
 from src.models import MAX_SOURCE_LENGTH, Chunk
 from src.storage import save_index, validate_index
 
+
 def index_corpus(
         corpus_root: Path,
         project_root: Path,
@@ -28,12 +29,12 @@ def index_corpus(
         raise ValueError(
             "corpus_root, project_root, and index_path must be absolute"
         )
-    
+
     if not corpus_root.exists():
         raise FileNotFoundError(
             f"Corpus root does not exist: {corpus_root}"
         )
-    
+
     if not corpus_root.is_dir():
         raise NotADirectoryError(
             f"Corpus root is not a directory: {corpus_root}"
@@ -69,7 +70,7 @@ def index_corpus(
         raise ValueError(
             f"No chunks were produced from {corpus_root}; "
             f"discovered {len(files)} files, skipped {skipped_files}"
-    )
+        )
 
     index = build_index(chunks)
     validate_index(index)

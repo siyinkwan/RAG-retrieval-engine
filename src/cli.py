@@ -1,5 +1,5 @@
 from pathlib import Path
-from tqdm import tqdm
+from tqdm.auto import tqdm
 from src.indexing import index_corpus
 from src.lexical import retrieve
 from src.models import (
@@ -17,6 +17,7 @@ from src.searching import search_rag_dataset
 from src.context import build_context
 from src.generation import QwenGenerator
 from src.prompting import build_grounded_prompt
+
 
 def resolve_from_project(project_root: Path, value: str) -> Path:
 
@@ -180,7 +181,7 @@ class RagCli:
         index_path: str = "data/processed/vllm_index.json",
         max_context_characters: int = 6000,
         max_new_tokens: int = 128,
-        output_path: str=(
+        output_path: str = (
             "data/output/search_results_and_answer/single_query.json"
         )
     ) -> None:
@@ -202,13 +203,14 @@ class RagCli:
                                 max_context_characters=max_context_characters)
 
         if context:
-            prompt = build_grounded_prompt(question=query,context=context)
+            prompt = build_grounded_prompt(question=query, context=context)
             answer_text = QwenGenerator().generate(
                 prompt=prompt,
                 max_new_tokens=max_new_tokens,
             )
         else:
-            answer_text = ("I don't have enough information in the retrieved sources.")
+            answer_text = (
+                "I don't have enough information in the retrieved sources.")
 
         answered_question = MinimalAnswer(
             question_id=question.question_id,
@@ -230,7 +232,6 @@ class RagCli:
             output_file.write(output.model_dump_json(indent=2))
 
         print(f"Saved answer to {resolved_output_path}")
-
 
     def answer_dataset(
         self,
@@ -273,6 +274,7 @@ class RagCli:
             student_results.search_results,
             desc="Answering",
             unit="question",
+            position=0,
         ):
             context = build_context(
                 sources=result.retrieved_sources,
@@ -282,7 +284,7 @@ class RagCli:
 
             if context:
                 if generator is None:
-                    generator =    QwenGenerator()
+                    generator = QwenGenerator()
 
                 prompt = build_grounded_prompt(
                     question=result.question,

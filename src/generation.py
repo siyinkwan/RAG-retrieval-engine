@@ -70,7 +70,11 @@ class QwenGenerator:
 
         answer_ids = output_ids[0][prompt_token_count:]
 
-        return self.tokenizer.decode(
+        decoded_answer = self.tokenizer.decode(
             answer_ids,
             skip_special_tokens=True,
-        ).strip()
+        )
+        if not isinstance(decoded_answer, str):
+            raise TypeError("Tokenizer decode must return a string")
+
+        return decoded_answer.strip()

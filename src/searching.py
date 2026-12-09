@@ -1,7 +1,9 @@
 from tqdm import tqdm
 
 from src.lexical import retrieve
-from src.models import (RagDataset, LexicalIndex, StudentSearchResults, MinimalSearchResults)
+from src.models import (RagDataset, LexicalIndex,
+                        StudentSearchResults, MinimalSearchResults)
+
 
 def search_rag_dataset(
         dataset: RagDataset,
@@ -25,10 +27,10 @@ def search_rag_dataset(
             MinimalSearchResults(
                 question_id=question.question_id,
                 question=question.question,
-                retrieved_sources=sources,              
+                retrieved_sources=sources,
             )
-    )
+        )
 
-    return StudentSearchResults(                search_results=search_results,
-    k=k,
-    )
+    return StudentSearchResults(search_results=search_results,
+                                k=k,
+                                )

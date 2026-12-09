@@ -140,7 +140,7 @@ def retrieve(
 
     scores = bm25_scores(query, index)
     ranked_ids = sorted(
-        scores, 
+        scores,
         key=lambda document_id: (-scores[document_id], document_id)
     )
 

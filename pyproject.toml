@@ -9,3 +9,10 @@ dependencies = [
     "tqdm>=4.70.1",
     "transformers>=5.19.0",
 ]
+
+[dependency-groups]
+dev = [
+    "flake8>=7.5.0",
+    "mypy>=2.4.1",
+    "types-tqdm>=4.70.0.20261204",
+]

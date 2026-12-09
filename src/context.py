@@ -3,6 +3,7 @@ from pathlib import Path
 from src.corpus import read_source
 from src.models import MAX_SOURCE_LENGTH, MinimalSource
 
+
 def extract_source_text(
     source: MinimalSource,
     project_root: Path,
@@ -37,6 +38,7 @@ def extract_source_text(
         )
 
     return source_text[start:end]
+
 
 def build_context(
     sources: list[MinimalSource],

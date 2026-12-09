@@ -1,8 +1,9 @@
 from pathlib import Path
 from src.models import SourceDocument
 
-#corpus selection
+# corpus selection
 SUPPORTED_EXTENSIONS = {".py", ".md", ".txt"}
+
 
 def discover_files(corpus_root: Path) -> list[Path]:
     """Return supported corpus files in deterministic order."""
@@ -15,8 +16,9 @@ def discover_files(corpus_root: Path) -> list[Path]:
     for path in corpus_root.rglob("*"):
         if path.is_file() and path.suffix in SUPPORTED_EXTENSIONS:
             files.append(path)
-    
+
     return sorted(files)
+
 
 def read_source(file_path: Path) -> str:
     with file_path.open(
@@ -25,6 +27,7 @@ def read_source(file_path: Path) -> str:
         newline="",
     ) as source_file:
         return source_file.read()
+
 
 def load_document(
     file_path: Path,

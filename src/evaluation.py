@@ -2,9 +2,10 @@ from src.models import (
     AnsweredQuestion,
     MinimalSearchResults,
     MinimalSource,
-    RagDataset, 
+    RagDataset,
     StudentSearchResults,
 )
+
 
 def spans_iou(
         first: MinimalSource,
@@ -31,6 +32,7 @@ def spans_iou(
 
     return intersection / union
 
+
 def sources_match(
     student_source: MinimalSource,
     gold_source: MinimalSource,
@@ -41,6 +43,7 @@ def sources_match(
         student_source.file_path == gold_source.file_path
         and spans_iou(student_source, gold_source) >= minimum_iou
     )
+
 
 def recall_at_k(
         student_result: MinimalSearchResults,

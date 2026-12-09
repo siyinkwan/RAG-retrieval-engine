@@ -3,6 +3,7 @@ import math
 
 from src.models import LexicalIndex
 
+
 def save_index(index: LexicalIndex, index_path: Path) -> None:
 
     serialized = index.model_dump_json()
@@ -10,6 +11,7 @@ def save_index(index: LexicalIndex, index_path: Path) -> None:
 
     with index_path.open("w", encoding="utf-8") as index_file:
         index_file.write(serialized)
+
 
 def validate_index(index: LexicalIndex) -> None:
 
@@ -22,7 +24,8 @@ def validate_index(index: LexicalIndex) -> None:
 
     for document_id, length in enumerate(index.document_lengths):
         if length < 0:
-            raise ValueError(f"Chunk {document_id} has a negative document length")
+            raise ValueError(
+                f"Chunk {document_id} has a negative document length")
 
     counted_lengths: list[int] = [0] * document_count
 
@@ -66,7 +69,8 @@ def validate_index(index: LexicalIndex) -> None:
             f"average_document_length is {index.average_document_length}, "
             f"but expected {expected_average}"
         )
-    
+
+
 def load_index(index_path: Path) -> LexicalIndex:
 
     with index_path.open("r", encoding="utf-8") as index_file:
@@ -76,4 +80,3 @@ def load_index(index_path: Path) -> LexicalIndex:
     validate_index(index)
 
     return index
-

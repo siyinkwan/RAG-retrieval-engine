@@ -2,6 +2,7 @@ from src.models import MAX_SOURCE_LENGTH, Chunk, MinimalSource, SourceDocument
 import re
 import ast
 
+
 def make_chunk(
     document: SourceDocument,
     start: int,
@@ -9,15 +10,16 @@ def make_chunk(
     max_chunk_size: int = MAX_SOURCE_LENGTH,
 ) -> Chunk:
     if not 1 <= max_chunk_size <= MAX_SOURCE_LENGTH:
-        raise ValueError(f"max_chunk_size must be between 1 and {MAX_SOURCE_LENGTH}")
+        raise ValueError(
+            f"max_chunk_size must be between 1 and {MAX_SOURCE_LENGTH}")
     if not 0 <= start < end <= len(document.text):
-        raise ValueError(  "Chunk span must satisfy "
-            "0 <= start < end <= document length")
+        raise ValueError("Chunk span must satisfy "
+                         "0 <= start < end <= document length")
     if end - start > max_chunk_size:
         raise ValueError(
             f"Chunk span exceeds max_chunk_size={max_chunk_size}"
         )
-    
+
     source = MinimalSource(
         file_path=document.file_path,
         first_character_index=start,
@@ -27,6 +29,7 @@ def make_chunk(
         source=source,
         text=document.text[start:end],
     )
+
 
 def _paragraph_span(text: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
@@ -48,6 +51,7 @@ def _paragraph_span(text: str) -> list[tuple[int, int]]:
 
     return spans
 
+
 def _line_offsets(text: str) -> list[int]:
     offsets: list[int] = [0]
 
@@ -58,6 +62,7 @@ def _line_offsets(text: str) -> list[int]:
         offsets.append(len(text))
 
     return offsets
+
 
 def _python_spans(text: str) -> list[tuple[int, int]]:
     tree = ast.parse(text)
@@ -83,10 +88,11 @@ def _python_spans(text: str) -> list[tuple[int, int]]:
 
     ordered = sorted(boundaries)
 
-    return[
+    return [
         (start, end)
         for start, end in zip(ordered, ordered[1:])
     ]
+
 
 def _pack_span(
         document: SourceDocument,
@@ -116,7 +122,7 @@ def _pack_span(
             split_end = chunk_start + max_chunk_size
             chunks.append(
                 make_chunk(document, chunk_start, split_end, max_chunk_size)
-                )
+            )
             chunk_start = split_end
 
         chunk_end = span_end
@@ -128,12 +134,14 @@ def _pack_span(
 
     return chunks
 
+
 def chunk_text(
         document: SourceDocument,
         max_chunk_size: int = MAX_SOURCE_LENGTH,
 ) -> list[Chunk]:
     spans = _paragraph_span(document.text)
     return _pack_span(document, spans, max_chunk_size)
+
 
 def chunk_python(
         document: SourceDocument,
@@ -145,4 +153,3 @@ def chunk_python(
         spans = _paragraph_span(document.text)
 
     return _pack_span(document, spans, max_chunk_size)
-    

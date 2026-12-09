@@ -1,0 +1,27 @@
+{
+  "search_results": [
+    {
+      "question_id": "2947e633-1601-4037-a9f5-e94b23b2a526",
+      "question": "What HTTP endpoint is used to dynamically load a LoRA adapter in vLLM?",
+      "retrieved_sources": [
+        {
+          "file_path": "data/raw/vllm-0.10.1/docs/features/lora.md",
+          "first_character_index": 3835,
+          "last_character_index": 5716
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/docs/features/lora.md",
+          "first_character_index": 5716,
+          "last_character_index": 7658
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/vllm/plugins/lora_resolvers/README.md",
+          "first_character_index": 0,
+          "last_character_index": 830
+        }
+      ],
+      "answer": "The HTTP endpoint used to dynamically load a LoRA adapter in vLLM is `/v1/load_lora_adapter`."
+    }
+  ],
+  "k": 3
+}

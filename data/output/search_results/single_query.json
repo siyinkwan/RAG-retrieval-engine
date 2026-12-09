@@ -1,0 +1,21 @@
+{
+  "search_results": [
+    {
+      "question_id": "65367268-1b20-4ad8-a571-3b6005b83a0d",
+      "question": "What activation formats does the fused batched MoE layer return in vLLM?",
+      "retrieved_sources": [
+        {
+          "file_path": "data/raw/vllm-0.10.1/docs/design/fused_moe_modular_kernel.md",
+          "first_character_index": 9521,
+          "last_character_index": 11408
+        },
+        {
+          "file_path": "data/raw/vllm-0.10.1/vllm/model_executor/layers/fused_moe/cutlass_moe.py",
+          "first_character_index": 23564,
+          "last_character_index": 25564
+        }
+      ]
+    }
+  ],
+  "k": 2
+}

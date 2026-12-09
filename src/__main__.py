@@ -1,5 +1,5 @@
 import sys
-import fire
+import fire  # type: ignore[import-untyped]
 from src.cli import RagCli
 
 

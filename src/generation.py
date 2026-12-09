@@ -1,8 +1,24 @@
+from collections.abc import Mapping
+from typing import Any, Protocol, Self, cast
+
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 
 DEFAULT_MODEL_NAME = "Qwen/Qwen3-0.6B"
+
+
+class CausalLanguageModel(Protocol):
+    """The model operations used by QwenGenerator."""
+
+    def to(self, device: torch.device) -> Self:
+        """Move model parameters to a device."""
+
+    def eval(self) -> Self:
+        """Switch the model to inference mode."""
+
+    def generate(self, **kwargs: Any) -> torch.Tensor:
+        """Generate token IDs from tokenized inputs."""
 
 
 class QwenGenerator:
@@ -24,9 +40,12 @@ class QwenGenerator:
         )
 
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self.model = AutoModelForCausalLM.from_pretrained(
-            model_name,
-            dtype=self.dtype,
+        self.model: CausalLanguageModel = cast(
+            CausalLanguageModel,
+            AutoModelForCausalLM.from_pretrained(
+                model_name,
+                dtype=self.dtype,
+            ),
         )
         self.model.to(self.device)
         self.model.eval()
@@ -49,14 +68,21 @@ class QwenGenerator:
             }
         ]
 
-        inputs = self.tokenizer.apply_chat_template(
-            messages,
-            add_generation_prompt=True,
-            enable_thinking=False,
-            tokenize=True,
-            return_dict=True,
-            return_tensors="pt",
-        ).to(self.device)
+        encoded_inputs = cast(
+            Mapping[str, torch.Tensor],
+            self.tokenizer.apply_chat_template(
+                messages,
+                add_generation_prompt=True,
+                enable_thinking=False,
+                tokenize=True,
+                return_dict=True,
+                return_tensors="pt",
+            ),
+        )
+        inputs = {
+            name: tensor.to(self.device)
+            for name, tensor in encoded_inputs.items()
+        }
 
         prompt_token_count = inputs["input_ids"].shape[1]
 

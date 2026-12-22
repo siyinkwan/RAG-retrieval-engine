@@ -1,11 +1,13 @@
 import re
 from collections import Counter
+from pathlib import PurePosixPath
 from src.models import MAX_SOURCE_LENGTH, Chunk, LexicalIndex, MinimalSource
 import math
 
 _WORD_PATTERN = re.compile(r"[A-Za-z0-9_]+")
 _ACRONYM_BOUNDARY = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _CAMEL_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")
+_DOCUMENTATION_SCORE_BOOST = 1.1
 
 
 def tokenize(text: str) -> list[str]:
@@ -141,7 +143,16 @@ def retrieve(
     scores = bm25_scores(query, index)
     ranked_ids = sorted(
         scores,
-        key=lambda document_id: (-scores[document_id], document_id)
+        key=lambda document_id: (
+            -scores[document_id] * (
+                _DOCUMENTATION_SCORE_BOOST
+                if "docs" in PurePosixPath(
+                    index.chunks[document_id].source.file_path
+                ).parts
+                else 1.0
+            ),
+            document_id,
+        )
     )
 
     sources: list[MinimalSource] = []
